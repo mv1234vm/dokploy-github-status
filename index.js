@@ -482,7 +482,7 @@ async function listAppIds() {
     lastPollError = err.message;
     if (pollFailureStreak === POLL_ALERT_THRESHOLD) {
       console.error(
-        `[poll] ALERTE : project.all échoue depuis ${POLL_ALERT_THRESHOLD} tentatives consécutives (${err.message}) — vérifie DOKPLOY_API_KEY / DOKPLOY_URL`
+        `[poll] ALERTE : project.all échoue depuis ${POLL_ALERT_THRESHOLD} tentatives consécutives (${err.message}) - vérifie DOKPLOY_API_KEY / DOKPLOY_URL`
       );
     } else {
       console.warn("[poll] project.all indisponible :", err.message);

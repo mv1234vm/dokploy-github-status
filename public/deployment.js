@@ -43,14 +43,14 @@
   var pollTimer = null;
 
   function fmtDate(iso) {
-    if (!iso) return "—";
+    if (!iso) return "-";
     try { return new Date(iso).toLocaleString(); } catch (e) { return iso; }
   }
 
   function fmtDuration(start, end) {
-    if (!start) return "—";
+    if (!start) return "-";
     var ms = new Date(end || Date.now()) - new Date(start);
-    if (!(ms >= 0)) return "—";
+    if (!(ms >= 0)) return "-";
     var s = Math.round(ms / 1000);
     if (s < 60) return s + " s";
     var m = Math.floor(s / 60);
@@ -81,12 +81,12 @@
 
     $("#f-repo").textContent = record.owner + "/" + record.repo;
     $("#f-id").textContent = record.id;
-    $("#f-appname").textContent = record.appName || "—";
-    $("#f-env").textContent = record.environment || "—";
-    $("#f-branch").textContent = record.branch || "—";
-    $("#f-sha").textContent = record.sha ? record.sha.slice(0, 12) : "—";
+    $("#f-appname").textContent = record.appName || "-";
+    $("#f-env").textContent = record.environment || "-";
+    $("#f-branch").textContent = record.branch || "-";
+    $("#f-sha").textContent = record.sha ? record.sha.slice(0, 12) : "-";
     $("#f-created").textContent = fmtDate(record.createdAt);
-    $("#f-finished").textContent = record.finishedAt ? fmtDate(record.finishedAt) : "—";
+    $("#f-finished").textContent = record.finishedAt ? fmtDate(record.finishedAt) : "-";
     $("#f-duration").textContent = fmtDuration(record.createdAt, record.finishedAt);
 
     var actions = $("#actions");
@@ -136,7 +136,7 @@
       var time = document.createElement("time");
       time.textContent = fmtDate(h.at).split(", ")[1] || fmtDate(h.at);
       var span = document.createElement("span");
-      span.textContent = hm.emoji + " " + hm.label + (h.description ? " — " + h.description : "");
+      span.textContent = hm.emoji + " " + hm.label + (h.description ? " - " + h.description : "");
       li.appendChild(time);
       li.appendChild(span);
       tl.appendChild(li);

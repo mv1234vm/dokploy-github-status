@@ -38,14 +38,14 @@
   }
 
   function fmtDate(iso) {
-    if (!iso) return "—";
+    if (!iso) return "-";
     try { return new Date(iso).toLocaleString(); } catch (e) { return iso; }
   }
 
   function fmtAge(iso) {
-    if (!iso) return { text: "—", stale: false };
+    if (!iso) return { text: "-", stale: false };
     var ms = Date.now() - new Date(iso).getTime();
-    if (!(ms >= 0)) return { text: "—", stale: false };
+    if (!(ms >= 0)) return { text: "-", stale: false };
     var stale = ms > STALE_MS;
     var mins = Math.floor(ms / 60000);
     var text;
@@ -57,7 +57,7 @@
   }
 
   function fmtDurationMs(ms) {
-    if (ms == null) return "—";
+    if (ms == null) return "-";
     var s = Math.round(ms / 1000);
     if (s < 60) return s + "s";
     return Math.floor(s / 60) + "min " + (s % 60) + "s";
@@ -86,7 +86,7 @@
     row.innerHTML =
       '<span class="emoji">' + (muted && opts.withHealth ? "🔧" : meta.emoji) + "</span>" +
       "<span><span class=\"name\">" + repoKey + "</span><br>" +
-      "<span class=\"sub\">" + (muted && opts.withHealth ? "Maintenance — " : "") + meta.label + (record.description ? " — " + record.description : "") + " · " + fmtDate(record.updatedAt) + "</span></span>";
+      "<span class=\"sub\">" + (muted && opts.withHealth ? "Maintenance - " : "") + meta.label + (record.description ? " - " + record.description : "") + " · " + fmtDate(record.updatedAt) + "</span></span>";
 
     if (opts.withHealth) {
       var s = stats[repoKey];
@@ -170,7 +170,7 @@
       var meta = STATUS_META[r.status] || { emoji: "⚪", label: r.status, color: "#6b7280" };
       var dot = document.createElement("span");
       dot.style.background = meta.color;
-      dot.title = r.owner + "/" + r.repo + " — " + meta.label + " · " + fmtDate(r.createdAt);
+      dot.title = r.owner + "/" + r.repo + " - " + meta.label + " · " + fmtDate(r.createdAt);
       el.appendChild(dot);
     });
   }
@@ -324,7 +324,7 @@
       if (notificationsEnabled() && "Notification" in window && Notification.permission === "granted") {
         newFailures.forEach(function (r) {
           new Notification("Déploiement échoué", {
-            body: r.owner + "/" + r.repo + " — " + (r.description || r.status),
+            body: r.owner + "/" + r.repo + " - " + (r.description || r.status),
             icon: FAVICON_ALERT,
           });
         });
@@ -410,7 +410,7 @@
       var time = document.createElement("time");
       time.textContent = fmtDate(e.at);
       var label = (LABELS[e.type] || e.type) +
-        (e.repo ? " — " + e.owner + "/" + e.repo : "") +
+        (e.repo ? " - " + e.owner + "/" + e.repo : "") +
         (e.ip ? " (" + e.ip + ")" : "");
       var span = document.createElement("span");
       span.textContent = label;
@@ -498,7 +498,7 @@
       .then(function (r) {
         $("#pw-change-submit").disabled = false;
         if (!r.ok) { msg.textContent = r.body.error || "Échec du changement de mot de passe."; return; }
-        msg.textContent = r.body.warning ? "✓ Changé — " + r.body.warning : "✓ Mot de passe changé.";
+        msg.textContent = r.body.warning ? "✓ Changé - " + r.body.warning : "✓ Mot de passe changé.";
         $("#pw-current").value = "";
         $("#pw-new").value = "";
         loadAuditLog();

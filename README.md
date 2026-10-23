@@ -8,7 +8,7 @@
 **Vercel/Netlify-style deployment status for Dokploy.** Un petit service
 Express, sans base de données, qui relie **Dokploy** à **GitHub** : à chaque
 déploiement, il pose sur le commit la pastille ✅ / 🟠 / ❌ que GitHub affiche
-nativement — avec en plus une vraie page de détail par déploiement et un
+nativement - avec en plus une vraie page de détail par déploiement et un
 tableau de bord santé pour tous tes sites.
 
 Zéro dépendance en dehors d'Express, zéro configuration par app : le service
@@ -34,11 +34,11 @@ découvre lui-même le repo GitHub de chaque application Dokploy.
   <img src="screenshots/detail-page.png" alt="Page de détail d'un déploiement : statut, infos, actions (comparer, relancer), timeline" width="100%">
 </p>
 
-*(Données de démo — capturées avec un historique fictif, aucune info réelle.)*
+*(Données de démo - capturées avec un historique fictif, aucune info réelle.)*
 
 ## Pourquoi
 
-Dokploy ne pose pas nativement de statut sur les commits GitHub — pas de
+Dokploy ne pose pas nativement de statut sur les commits GitHub - pas de
 pastille ✅/❌ dans l'historique, pas de check sur les PR, pas de lien direct
 vers le déploiement correspondant à un commit. Ce service comble ce manque,
 exactement comme le fait Vercel ou Netlify sur leurs intégrations GitHub,
@@ -130,8 +130,8 @@ depuis le panneau *Configuration* du tableau de bord (`/deployments`).
 | --- | --- | --- |
 | `GITHUB_TOKEN` | **oui** | PAT fine-grained : Contents=Read, Deployments=R/W, Commit statuses=R/W |
 | `WEBHOOK_SECRET` | **oui** | Secret partagé (≥ 16 car.), attendu dans le header `x-webhook-secret`. Sert aussi de clé de signature pour les jetons des pages `/deployments/:id`. |
-| `DOKPLOY_API_KEY` | oui* | Clé API Dokploy — permet de retrouver seul le repo GitHub de chaque app |
-| `DOKPLOY_URL` | non | URL du Dokploy — sinon déduite automatiquement de la 1ʳᵉ notification reçue |
+| `DOKPLOY_API_KEY` | oui* | Clé API Dokploy - permet de retrouver seul le repo GitHub de chaque app |
+| `DOKPLOY_URL` | non | URL du Dokploy - sinon déduite automatiquement de la 1ʳᵉ notification reçue |
 | `GITHUB_BRANCH` | non | Branche par défaut si Dokploy n'en précise pas (défaut `main`) |
 | `GITHUB_OWNER` | non | Fallback si pas de `DOKPLOY_API_KEY` : compte GitHub, repo = nom de l'app Dokploy |
 | `APP_MAP` | non | Fallback JSON pour les exceptions : `{"nom-app":"owner/repo"}` ou `{"nom-app":"owner/repo@branche"}` |
@@ -139,10 +139,10 @@ depuis le panneau *Configuration* du tableau de bord (`/deployments`).
 | `POLL` | non | `off` pour désactiver le sondage périodique de Dokploy (défaut `on`) |
 | `POLL_INTERVAL_MS` | non | Fréquence du sondage, en ms (défaut `5000`, plancher `2000`) |
 | `CATCHUP_MAX_AGE_MS` | non | Le rattrapage de statuts manqués ne concerne que les déploiements finis il y a moins de X ms (défaut 15 min) |
-| `PUBLIC_URL` | non | URL publique de **ce service**, sans `/` final — active les pages `/deployments/:id` |
+| `PUBLIC_URL` | non | URL publique de **ce service**, sans `/` final - active les pages `/deployments/:id` |
 | `DASHBOARD_PASSWORD` | non | Mot de passe pour l'accès direct à `/deployments/:id` et pour tout `/deployments` (liste, santé, relance) |
-| `DATA_DIR` | non | Dossier où persister les données JSON (défaut `./data`) — voir [Persistance](#persistance) |
-| `SELF_APPLICATION_ID` | non | `applicationId` Dokploy de **ce service lui-même** — permet à la rotation de mot de passe de réécrire `DASHBOARD_PASSWORD` dans l'environnement Dokploy |
+| `DATA_DIR` | non | Dossier où persister les données JSON (défaut `./data`) - voir [Persistance](#persistance) |
+| `SELF_APPLICATION_ID` | non | `applicationId` Dokploy de **ce service lui-même** - permet à la rotation de mot de passe de réécrire `DASHBOARD_PASSWORD` dans l'environnement Dokploy |
 | `OUTGOING_WEBHOOK_URL` | non | URL appelée en `POST` (JSON) à chaque changement de statut, pour brancher un outil tiers |
 
 \* Il faut `DOKPLOY_API_KEY` **ou** `GITHUB_OWNER`/`APP_MAP` (au moins un des
@@ -170,7 +170,7 @@ deux).
 
 ## Fonctionnement interne
 
-Dokploy n'envoie ni le repo GitHub ni le SHA dans sa notification — juste le
+Dokploy n'envoie ni le repo GitHub ni le SHA dans sa notification - juste le
 nom de l'app et un lien vers son tableau de bord. Le service :
 
 1. extrait l'`applicationId` de ce lien et interroge l'API Dokploy pour
@@ -184,10 +184,10 @@ nom de l'app et un lien vers son tableau de bord. Le service :
 
 ## Statut « en cours »
 
-Dokploy ne notifie **qu'à la fin** d'un déploiement — sans rien de plus, la
+Dokploy ne notifie **qu'à la fin** d'un déploiement - sans rien de plus, la
 pastille passerait directement de rien à ✅/❌. Deux mécanismes, cumulables :
 
-**Sondage automatique** (actif par défaut) — le service interroge l'API
+**Sondage automatique** (actif par défaut) - le service interroge l'API
 Dokploy toutes les `POLL_INTERVAL_MS` (5 s). Dès qu'un déploiement passe à
 `running`, il pose `pending`/`in_progress`. Désactiver : `POLL=off`.
 
@@ -199,7 +199,7 @@ Dokploy toutes les `POLL_INTERVAL_MS` (5 s). Dès qu'un déploiement passe à
 
 ## Page de détail `/deployments/:id`
 
-Chaque déploiement a sa propre page, à l'identifiant GitHub réel — jamais une
+Chaque déploiement a sa propre page, à l'identifiant GitHub réel - jamais une
 page générique qui mélangerait plusieurs déploiements.
 
 **Contenu** : statut coloré (🟠 en cours / 🟢 réussi / 🔴 échoué), projet,
@@ -209,22 +209,22 @@ de diff) / le site déployé / les logs Dokploy. Rafraîchissement auto toutes
 les 5 s tant que le déploiement est en cours. Bouton **Relancer** sur un
 échec (voir plus bas). Thème clair/sombre manuel (🌓).
 
-**Accès depuis GitHub — sans mot de passe.** Le lien *Details* est de la
+**Accès depuis GitHub - sans mot de passe.** Le lien *Details* est de la
 forme `https://<PUBLIC_URL>/deployments/<id>?t=<jeton>` : un jeton HMAC-SHA256
-(90 jours) **scopé à ce seul déploiement** — volé ou partagé, il ne donne
+(90 jours) **scopé à ce seul déploiement** - volé ou partagé, il ne donne
 accès à rien d'autre, vérifié côté serveur à chaque requête.
 
-**Accès direct — avec mot de passe.** Ouvrir l'URL sans jeton affiche un
+**Accès direct - avec mot de passe.** Ouvrir l'URL sans jeton affiche un
 écran de mot de passe (5 tentatives/minute/IP). Une fois validé, un jeton de
 **session** (30 jours, accès à *tous* les déploiements) est stocké dans
-`localStorage` — jamais le mot de passe lui-même.
+`localStorage` - jamais le mot de passe lui-même.
 
 Sans `PUBLIC_URL`, cette page est inactive et les liens *Details* pointent
 vers les logs Dokploy comme avant.
 
 ## Tableau de bord `/deployments`
 
-Liste des derniers déploiements + état de santé de chaque site — **toujours**
+Liste des derniers déploiements + état de santé de chaque site - **toujours**
 protégé par mot de passe : contrairement à `/deployments/:id`, un jeton de
 lien GitHub ne donne **jamais** accès ici, seul `DASHBOARD_PASSWORD` (jeton
 de session) le permet.
@@ -232,7 +232,7 @@ de session) le permet.
 **Vue d'ensemble**
 - Frise d'activité globale (tous sites), un point coloré par déploiement.
 - Par site : sparkline des déploiements/jour (14 j), taux de succès (20
-  derniers), durée moyenne de build — un `pending` qui dépasse 1,5× cette
+  derniers), durée moyenne de build - un `pending` qui dépasse 1,5× cette
   moyenne est signalé en rouge. Badge d'ancienneté (orange au-delà de 30 j
   sans déploiement).
 - Filtre par repo/app et par statut, **partageable par URL**
@@ -245,15 +245,15 @@ de session) le permet.
   (`/manifest.json`) ; thème clair/sombre manuel.
 - **Alerte navigateur sur nouvel échec** : favicon qui passe au rouge (si
   l'onglet est en arrière-plan) + notification navigateur si autorisée
-  (bouton 🔔). Volontairement local au navigateur — pas de
+  (bouton 🔔). Volontairement local au navigateur - pas de
   Slack/Discord/email.
 
-**Relancer un déploiement échoué** — bouton **Relancer** (visible seulement
+**Relancer un déploiement échoué** - bouton **Relancer** (visible seulement
 en session mot de passe) déclenche `POST /api/application.deploy` côté
 Dokploy pour l'`applicationId` du déploiement. Anti-spam : 1 relance / 30 s
 par application.
 
-**Panneau Configuration** (dépliable) — URL de webhook et header
+**Panneau Configuration** (dépliable) - URL de webhook et header
 `x-webhook-secret` prêts à copier-coller dans Dokploy pour une nouvelle app,
 avec un exemple `curl` complet. Derrière la session uniquement : le secret
 n'est jamais exposé sur une page publique.
@@ -265,7 +265,7 @@ n'est jamais exposé sur une page publique.
   service réécrit lui-même `DASHBOARD_PASSWORD` dans l'environnement Dokploy,
   et n'applique le changement que si cette écriture réussit.
 - **Journal d'audit** : connexions réussies/échouées, relances, changements
-  de mot de passe, avec IP et horodatage (200 entrées max) — filtrable par
+  de mot de passe, avec IP et horodatage (200 entrées max) - filtrable par
   type, IP ou date.
 
 ## Persistance
@@ -275,7 +275,7 @@ L'historique (300 déploiements les plus récents) est sauvegardé en JSON dans
 **redémarrage du process** dans le même conteneur. Ça ne survit **pas** à un
 **redéploiement** (nouvelle image = nouveau conteneur = disque vierge), sauf
 si `DATA_DIR` pointe vers un **volume Dokploy monté** (bind mount recommandé,
-type `volume` fonctionne aussi) — sans ça, un redéploiement de ce service
+type `volume` fonctionne aussi) - sans ça, un redéploiement de ce service
 repart de zéro et les anciennes pages renvoient un 404 propre plutôt que
 d'inventer des données.
 
@@ -287,7 +287,7 @@ d'inventer des données.
   throttle anti brute-force (5 tentatives/minute/IP).
 - `/api/deployments/:id` vérifie l'authentification **avant** de regarder si
   l'id existe : impossible d'énumérer les ids valides sans être authentifié.
-- Jetons de lien scopés à un seul `id`, jetons de session distincts —
+- Jetons de lien scopés à un seul `id`, jetons de session distincts -
   jamais interchangeables ; les routes du tableau de bord (`/api/deployments`,
   retry, mute, audit-log, change-password) n'acceptent **que** la session.
 - Le service refuse de démarrer sans `GITHUB_TOKEN`/`WEBHOOK_SECRET` (≥ 16
@@ -315,13 +315,13 @@ npm test
 Tests unitaires (`node:test`, aucune dépendance supplémentaire) sur
 `store.js` (persistance, filtres, stats, santé par repo) et `auth.js`
 (signature/vérification des jetons, expiration, falsification). Pas de
-tests d'intégration sur les routes HTTP — vérifiées manuellement via curl à
+tests d'intégration sur les routes HTTP - vérifiées manuellement via curl à
 chaque changement (voir [Test manuel](#test-manuel)).
 
 ## Fiabilité
 
 - **Pending qui ne se referme jamais** : si un commit B est poussé pendant
-  que le déploiement de A tourne encore, Dokploy ne construit que B — A
+  que le déploiement de A tourne encore, Dokploy ne construit que B - A
   resterait bloqué en 🟠. Le service referme automatiquement l'ancien pending
   dès qu'un nouveau lui succède sur le même repo.
 - **Statuts jamais posés** (webhook manqué) : appels GitHub réessayés (2
@@ -329,7 +329,7 @@ chaque changement (voir [Test manuel](#test-manuel)).
   filet de rattrapage, y compris pour un déploiement déjà vu en `running` par
   ce service : si le webhook Dokploy ne pose pas le statut final dans les 90
   secondes qui suivent sa fin (notification perdue, secret désynchronisé…),
-  le poller le pose lui-même — un déploiement ne reste plus bloqué en 🟠
+  le poller le pose lui-même - un déploiement ne reste plus bloqué en 🟠
   indéfiniment juste parce que le webhook a échoué une fois.
 - **Rafale au redémarrage** évitée par `CATCHUP_MAX_AGE_MS` : seuls les
   déploiements terminés récemment sont rattrapés, pas tout l'historique.
@@ -340,7 +340,7 @@ chaque changement (voir [Test manuel](#test-manuel)).
 
 Honnêtes sur ce que ce service ne fait pas (encore), ou pas bien :
 
-- **Tout l'état du poller est en mémoire, perdu à chaque redémarrage** —
+- **Tout l'état du poller est en mémoire, perdu à chaque redémarrage** -
   `pendingByRepo`, le cache repo par app, les ids d'app déjà vus. Un
   redémarrage qui tombe pile pendant un build en cours peut faire créer un
   second GitHub Deployment pour ce même déploiement (l'ancien reste
@@ -350,20 +350,20 @@ Honnêtes sur ce que ce service ne fait pas (encore), ou pas bien :
   disque, pas cet état de suivi.
 - **Ce service qui se surveille lui-même est un cas particulier fragile** :
   chaque déploiement de `dokploy-github-status` redémarre le processus qui
-  est censé poser son propre statut — exactement le pire moment pour perdre
+  est censé poser son propre statut - exactement le pire moment pour perdre
   l'état en mémoire mentionné ci-dessus. Un bug déjà rencontré en pratique
   (corrigé depuis, voir l'historique de commits) : un échec API transitoire
   juste après un redémarrage pouvait bloquer la détection de SA PROPRE app
   jusqu'au redémarrage suivant.
 - **Pas de rollback réel** : l'API publique de Dokploy n'expose pas de
-  endpoint pour revenir à une image précédente (vérifié directement — seul
+  endpoint pour revenir à une image précédente (vérifié directement - seul
   `application.deploy`, qui rebuild le HEAD actuel, existe). Le bouton
   "Relancer" relance le déploiement courant, il ne restaure pas une version
   antérieure.
 - **Pas de rattrapage au-delà de `CATCHUP_MAX_AGE_MS`** : un déploiement
   resté bloqué plus longtemps que la fenêtre de rattrapage (15 min par
   défaut) à cause d'un redémarrage du service ne sera jamais corrigé tout
-  seul — il faut reposter son statut manuellement via `/webhook` (voir [Test
+  seul - il faut reposter son statut manuellement via `/webhook` (voir [Test
   manuel](#test-manuel)) ou attendre le prochain déploiement réel du même
   repo.
 - **Un seul mot de passe partagé** : pas de comptes nommés. Le journal
@@ -371,11 +371,11 @@ Honnêtes sur ce que ce service ne fait pas (encore), ou pas bien :
 - **Export et frise d'activité limités à la page courante** : "Export
   JSON/CSV" et la frise "Activité récente" sur `/deployments` ne portent que
   sur les déploiements actuellement chargés (une page, éventuellement
-  filtrée) — pas sur l'historique complet en un clic.
+  filtrée) - pas sur l'historique complet en un clic.
 - **Pas de tests d'intégration HTTP** : seules `store.js` et `auth.js` ont
   des tests automatisés. Les routes Express sont vérifiées manuellement.
 - **Logs de build non rapatriés** : `/deployments/:id` ne montre qu'un lien
-  vers les logs Dokploy, pas leur contenu — l'API Dokploy accessible par
+  vers les logs Dokploy, pas leur contenu - l'API Dokploy accessible par
   clé ne les expose pas (ils ne sont servis qu'au dashboard, via WebSocket).
 
 ## Test manuel
@@ -414,7 +414,7 @@ Dockerfile           image de déploiement (node:20-alpine, avec HEALTHCHECK)
 ```
 
 Chaque page a son HTML (`views/`), sa feuille de style et son script dédiés
-(`public/`) — aucun gabarit JS ne génère de HTML ou de CSS en les concaténant
+(`public/`) - aucun gabarit JS ne génère de HTML ou de CSS en les concaténant
 dans des chaînes de caractères.
 
 ## Développement local
@@ -437,13 +437,13 @@ npm start
 | --- | --- |
 | Aucune pastille sur GitHub | Logs `[webhook]`, notification Dokploy configurée, `GITHUB_TOKEN` avec les bonnes permissions |
 | Pas de pastille 🟠 « en cours » | `DOKPLOY_URL` renseigné ? `POLL` pas à `off` ? Logs `[poll]` |
-| `/deployments/:id` renvoie 404 | Le service a redémarré/redéployé sans volume persistant depuis ce déploiement — normal |
+| `/deployments/:id` renvoie 404 | Le service a redémarré/redéployé sans volume persistant depuis ce déploiement - normal |
 | Clic GitHub demande un mot de passe | Lien généré avant `PUBLIC_URL`, ou jeton expiré (90 j) |
 | Erreur GitHub 401/403 | Régénérer `GITHUB_TOKEN` avec les bonnes permissions |
-| Rafale de "Deployments" GitHub après un redémarrage | Normal si des déploiements se sont terminés il y a moins de `CATCHUP_MAX_AGE_MS` — c'est le rattrapage qui fonctionne |
-| `/health` renvoie `"ok": false` | Sondage Dokploy en échec continu — vérifier `DOKPLOY_API_KEY`/`DOKPLOY_URL` |
-| Bouton "Relancer" en erreur | Déploiement sans `applicationId` (antérieur à cette fonctionnalité), ou API Dokploy changée — logs `[retry]` |
-| Rotation de mot de passe non permanente | `SELF_APPLICATION_ID` non configuré — le changement reste en mémoire jusqu'au prochain redéploiement |
+| Rafale de "Deployments" GitHub après un redémarrage | Normal si des déploiements se sont terminés il y a moins de `CATCHUP_MAX_AGE_MS` - c'est le rattrapage qui fonctionne |
+| `/health` renvoie `"ok": false` | Sondage Dokploy en échec continu - vérifier `DOKPLOY_API_KEY`/`DOKPLOY_URL` |
+| Bouton "Relancer" en erreur | Déploiement sans `applicationId` (antérieur à cette fonctionnalité), ou API Dokploy changée - logs `[retry]` |
+| Rotation de mot de passe non permanente | `SELF_APPLICATION_ID` non configuré - le changement reste en mémoire jusqu'au prochain redéploiement |
 
 ## Contribuer
 
@@ -452,9 +452,9 @@ Les PR et issues sont bienvenues. Avant de proposer un changement :
 - pas de nouvelle dépendance sans bonne raison (c'est un choix assumé du
   projet : Express seul, zéro base de données) ;
 - si tu touches à la logique du poller/webhook, explique le scénario de bug
-  visé dans la description de la PR — ce service a un historique de bugs
+  visé dans la description de la PR - ce service a un historique de bugs
   subtils sur la gestion des statuts "en cours" et des rattrapages.
 
 ## Licence
 
-[MIT](LICENSE) — utilise, modifie, redistribue librement.
+[MIT](LICENSE) - utilise, modifie, redistribue librement.

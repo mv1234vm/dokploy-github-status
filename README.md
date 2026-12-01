@@ -138,7 +138,7 @@ depuis le panneau *Configuration* du tableau de bord (`/deployments`).
 | `GITHUB_WEBHOOK_SECRET` | non | Active `POST /github` (webhook push GitHub) pour un statut « en cours » instantané |
 | `POLL` | non | `off` pour désactiver le sondage périodique de Dokploy (défaut `on`) |
 | `POLL_INTERVAL_MS` | non | Fréquence du sondage, en ms (défaut `5000`, plancher `2000`) |
-| `CATCHUP_MAX_AGE_MS` | non | Le rattrapage de statuts manqués ne concerne que les déploiements finis il y a moins de X ms (défaut 15 min) |
+| `CATCHUP_MAX_AGE_MS` | non | Le rattrapage de statuts manqués ne concerne que les déploiements finis il y a moins de X ms (défaut 15 min, plancher 1 min) |
 | `PUBLIC_URL` | non | URL publique de **ce service**, sans `/` final - active les pages `/deployments/:id` |
 | `DASHBOARD_PASSWORD` | non | Mot de passe pour l'accès direct à `/deployments/:id` et pour tout `/deployments` (liste, santé, relance) |
 | `DATA_DIR` | non | Dossier où persister les données JSON (défaut `./data`) - voir [Persistance](#persistance) |
@@ -166,6 +166,7 @@ deux).
 | `POST /api/login` | Échange un mot de passe contre un jeton de session |
 | `GET /manifest.json` | Manifest PWA ("Ajouter à l'écran d'accueil") |
 | `GET /health` | Disponibilité + état du sondage Dokploy |
+| `GET /debug-poll?secret=<WEBHOOK_SECRET>` | Diagnostic du poller (état Dokploy brut) |
 | `GET /` | Page d'accueil du service |
 
 ## Fonctionnement interne
@@ -279,6 +280,12 @@ type `volume` fonctionne aussi) - sans ça, un redéploiement de ce service
 repart de zéro et les anciennes pages renvoient un 404 propre plutôt que
 d'inventer des données.
 
+Les écritures (store, journal d'audit, mode maintenance) sont debounced -
+plusieurs changements rapprochés ne déclenchent qu'une seule écriture disque.
+Sur `SIGTERM`/`SIGINT` (arrêt normal du conteneur), le service force une
+écriture synchrone avant de quitter pour ne pas perdre le tout dernier
+changement resté dans cette fenêtre.
+
 ## Sécurité
 
 - `x-webhook-secret` et signature `x-hub-signature-256` comparés en temps
@@ -296,11 +303,21 @@ d'inventer des données.
   timeout 10 s sur tous les appels sortants ; `x-powered-by` désactivé.
 - Rate-limit par IP sur `/webhook` et `/github` (60/min), en plus du secret
   déjà requis.
+- `/debug-poll` exige `?secret=<WEBHOOK_SECRET>` (même secret que le webhook,
+  comparaison en temps constant) avant de renvoyer l'état interne du poller.
 - Erreurs GitHub/Dokploy loggées côté serveur uniquement, jamais renvoyées
   au client.
-- `npm audit` : 0 vulnérabilité (Express 5, aucune autre dépendance).
 - À exposer uniquement en HTTPS ; secrets hors du dépôt (`.env` jamais
   commité).
+
+**État `npm audit` (à vérifier avant chaque déploiement)** : `npm audit`
+remonte actuellement des vulnérabilités dans des dépendances transitives
+d'Express 5 (`body-parser`, `proxy-addr`, `qs`) - dont une critique
+(spoofing d'IP via `proxy-addr`, directement pertinente ici puisque
+`trust proxy` est activé et que `req.ip` sert au rate-limiting et au journal
+d'audit). Lance `npm audit` et mets à jour (`npm audit fix` ou une version
+plus récente d'Express) avant de considérer ce point réglé - pas encore fait
+dans ce dépôt au moment de cette relecture.
 
 Une vulnérabilité à signaler ? Ouvre une issue GitHub en décrivant le
 problème sans détails d'exploitation publics si c'est sensible, ou contacte
@@ -313,10 +330,11 @@ npm test
 ```
 
 Tests unitaires (`node:test`, aucune dépendance supplémentaire) sur
-`store.js` (persistance, filtres, stats, santé par repo) et `auth.js`
-(signature/vérification des jetons, expiration, falsification). Pas de
-tests d'intégration sur les routes HTTP - vérifiées manuellement via curl à
-chaque changement (voir [Test manuel](#test-manuel)).
+`store.js` (persistance, filtres, stats, santé par repo), `auth.js`
+(signature/vérification des jetons, expiration, falsification) et
+`json-file.js` (lecture/écriture JSON debouncée, résistance aux erreurs
+disque). Pas de tests d'intégration sur les routes HTTP - vérifiées
+manuellement via curl à chaque changement (voir [Test manuel](#test-manuel)).
 
 ## Fiabilité
 
@@ -372,8 +390,9 @@ Honnêtes sur ce que ce service ne fait pas (encore), ou pas bien :
   JSON/CSV" et la frise "Activité récente" sur `/deployments` ne portent que
   sur les déploiements actuellement chargés (une page, éventuellement
   filtrée) - pas sur l'historique complet en un clic.
-- **Pas de tests d'intégration HTTP** : seules `store.js` et `auth.js` ont
-  des tests automatisés. Les routes Express sont vérifiées manuellement.
+- **Pas de tests d'intégration HTTP** : seuls `store.js`, `auth.js` et
+  `json-file.js` ont des tests automatisés. Les routes Express sont
+  vérifiées manuellement.
 - **Logs de build non rapatriés** : `/deployments/:id` ne montre qu'un lien
   vers les logs Dokploy, pas leur contenu - l'API Dokploy accessible par
   clé ne les expose pas (ils ne sont servis qu'au dashboard, via WebSocket).

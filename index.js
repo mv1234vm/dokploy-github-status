@@ -17,7 +17,7 @@ app.use(
 );
 app.disable("x-powered-by");
 app.set("trust proxy", true);
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname, "public"), { maxAge: "1d" }));
 
 const PORT = 3000;
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
@@ -1026,6 +1026,14 @@ app.get("/debug-poll", async (req, res) => {
 
 app.get("/", (_req, res) => {
   res.sendFile(path.join(__dirname, "views", "landing.html"));
+});
+
+app.get("/robots.txt", (_req, res) => {
+  res.type("text/plain").send("User-agent: *\nDisallow: /deployments\nDisallow: /api\nDisallow: /debug-poll\n");
+});
+
+app.use((_req, res) => {
+  res.status(404).sendFile(path.join(__dirname, "views", "404.html"));
 });
 
 app.listen(PORT, () => {

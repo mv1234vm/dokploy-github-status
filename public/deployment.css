@@ -17,6 +17,7 @@ a{color:inherit}
 .bar{height:6px;border-radius:3px;background:var(--border);overflow:hidden;margin-top:.75rem}
 .bar > div{height:100%;width:35%;background:currentColor;animation:slide 1.4s ease-in-out infinite}
 @keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+@media (prefers-reduced-motion:reduce){.bar > div{animation:none;width:100%}}
 h1{font-size:1.1rem;margin:0 0 .9rem}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:.9rem 1.5rem}
 @media (max-width:520px){.grid{grid-template-columns:1fr}}

@@ -58,11 +58,11 @@
   }
 
   function render(record) {
-    var meta = STATUS_META[record.status] || { emoji: "⚪", label: record.status, color: "#6b7280", poll: false };
+    var meta = STATUS_META[record.status] || { icon: "circle", label: record.status, color: "#6b7280", poll: false };
     var banner = $("#status-banner");
     banner.style.background = meta.color + "1a";
     banner.style.color = meta.color;
-    $("#status-emoji").textContent = meta.emoji;
+    $("#status-emoji").innerHTML = Icons.svg(meta.icon, 24);
     $("#status-label").textContent = meta.label;
     $("#status-sub").textContent = record.description || "";
 
@@ -117,7 +117,7 @@
           .then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
           .then(function (r) {
             retryBtn.disabled = false;
-            retryBtn.textContent = r.ok ? "Relance déclenchée ✓" : (r.body.error || "Échec de la relance");
+            retryBtn.innerHTML = r.ok ? "Relance déclenchée " + Icons.svg("check") : (r.body.error || "Échec de la relance");
             if (r.ok) setTimeout(load, 5000);
           })
           .catch(function () {
@@ -131,12 +131,15 @@
     var tl = $("#timeline");
     tl.innerHTML = "";
     (record.history || []).forEach(function (h) {
-      var hm = STATUS_META[h.status] || { emoji: "⚪", label: h.status };
+      var hm = STATUS_META[h.status] || { icon: "circle", label: h.status };
       var li = document.createElement("li");
       var time = document.createElement("time");
       time.textContent = fmtDate(h.at).split(", ")[1] || fmtDate(h.at);
       var span = document.createElement("span");
-      span.textContent = hm.emoji + " " + hm.label + (h.description ? " - " + h.description : "");
+      var icon = Icons.el(hm.icon);
+      if (hm.color) icon.style.color = hm.color;
+      span.appendChild(icon);
+      span.appendChild(document.createTextNode(" " + hm.label + (h.description ? " - " + h.description : "")));
       li.appendChild(time);
       li.appendChild(span);
       tl.appendChild(li);

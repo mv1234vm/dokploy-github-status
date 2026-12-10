@@ -13,10 +13,10 @@
 <body>
 <div class="wrap">
   <div class="top-nav">
-    <a href="/">← Retour</a>
+    <a href="/"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg> Retour</a>
     <div class="right">
-      <button id="notif-toggle" type="button" title="Notifications navigateur sur nouvel échec" aria-label="Activer les notifications">🔔</button>
-      <button id="theme-toggle" type="button" title="Changer de thème" aria-label="Changer de thème">🌓</button>
+      <button id="notif-toggle" type="button" title="Notifications navigateur sur nouvel échec" aria-label="Activer les notifications"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></button>
+      <button id="theme-toggle" type="button" title="Changer de thème" aria-label="Changer de thème"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button>
       <button id="export-json" type="button">Export JSON</button>
       <button id="export-csv" type="button">Export CSV</button>
       <button id="logout" type="button" hidden>Se déconnecter</button>
@@ -24,7 +24,7 @@
   </div>
 
   <div id="gate" class="center" hidden>
-    <h1>🔒 Accès protégé</h1>
+    <h1><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> Accès protégé</h1>
     <p class="note">Cette page est protégée par mot de passe.</p>
     <input id="pw" type="password" placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="current-password" />
     <button id="pw-submit" type="button" class="primary">Accéder</button>
@@ -55,12 +55,12 @@
         <input id="f-search" type="text" placeholder="Filtrer par repo ou app… (touche /)" aria-label="Filtrer par repo ou app" />
         <select id="f-status" aria-label="Filtrer par statut">
           <option value="">Tous les statuts</option>
-          <option value="pending">🟠 En cours</option>
-          <option value="success">🟢 Réussi</option>
-          <option value="failure">🔴 Échoué</option>
-          <option value="error">🔴 Erreur</option>
+          <option value="pending">En cours</option>
+          <option value="success">Réussi</option>
+          <option value="failure">Échoué</option>
+          <option value="error">Erreur</option>
         </select>
-        <button id="copy-link" type="button" title="Copier un lien avec ces filtres">🔗 Copier le lien</button>
+        <button id="copy-link" type="button" title="Copier un lien avec ces filtres"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg> Copier le lien</button>
       </div>
       <div id="list"></div>
       <div class="pager">
@@ -110,10 +110,10 @@
         <div class="filters">
           <select id="audit-type" aria-label="Filtrer par type d'événement">
             <option value="">Tous les types</option>
-            <option value="login_success">✅ Connexion réussie</option>
-            <option value="login_failure">❌ Connexion échouée</option>
-            <option value="retry">🔁 Relance</option>
-            <option value="password_change">🔑 Mot de passe changé</option>
+            <option value="login_success">Connexion réussie</option>
+            <option value="login_failure">Connexion échouée</option>
+            <option value="retry">Relance</option>
+            <option value="password_change">Mot de passe changé</option>
           </select>
           <input id="audit-ip" type="text" placeholder="Filtrer par IP…" aria-label="Filtrer par IP" />
           <input id="audit-since" type="date" title="Depuis cette date" aria-label="Depuis cette date" />
@@ -123,6 +123,7 @@
     </div>
   </div>
 </div>
+<script src="/js/icons.js"></script>
 <script src="/js/status-meta.js"></script>
 <script src="/admin.js"></script>
 </body>

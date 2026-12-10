@@ -78,15 +78,16 @@
 
   function rowFor(record, opts) {
     opts = opts || {};
-    var meta = STATUS_META[record.status] || { emoji: "⚪", label: record.status };
+    var meta = STATUS_META[record.status] || { icon: "circle", label: record.status };
     var repoKey = record.owner + "/" + record.repo;
     var muted = mutedRepos.indexOf(repoKey) !== -1;
     var row = document.createElement("div");
     row.className = "row" + (muted && opts.withHealth ? " muted" : "");
     row.innerHTML =
-      '<span class="emoji">' + (muted && opts.withHealth ? "🔧" : meta.emoji) + "</span>" +
+      '<span class="emoji">' + Icons.svg(muted && opts.withHealth ? "tool" : meta.icon) + "</span>" +
       "<span><span class=\"name\">" + repoKey + "</span><br>" +
       "<span class=\"sub\">" + (muted && opts.withHealth ? "Maintenance - " : "") + meta.label + (record.description ? " - " + record.description : "") + " · " + fmtDate(record.updatedAt) + "</span></span>";
+    if (!muted || !opts.withHealth) row.querySelector(".emoji svg").style.color = meta.color || "";
 
     if (opts.withHealth) {
       var s = stats[repoKey];
@@ -105,8 +106,8 @@
         var slow = elapsed != null && s.avgDurationMs && elapsed > s.avgDurationMs * 1.5;
         var dur = document.createElement("span");
         dur.className = "avg-duration" + (slow ? " slow" : "");
-        dur.textContent = slow
-          ? "⚠ " + fmtDurationMs(elapsed) + " (moy. " + fmtDurationMs(s.avgDurationMs) + ")"
+        dur.innerHTML = slow
+          ? Icons.svg("alert-triangle") + " " + fmtDurationMs(elapsed) + " (moy. " + fmtDurationMs(s.avgDurationMs) + ")"
           : "moy. " + fmtDurationMs(s.avgDurationMs);
         stats_.appendChild(dur);
         row.appendChild(stats_);
@@ -121,7 +122,7 @@
       var muteBtn = document.createElement("button");
       muteBtn.type = "button";
       muteBtn.className = "mute-btn" + (muted ? " active" : "");
-      muteBtn.textContent = muted ? "🔧 Maintenance" : "Marquer maintenance";
+      muteBtn.innerHTML = Icons.svg("tool") + " " + (muted ? "Maintenance" : "Marquer maintenance");
       muteBtn.addEventListener("click", function () {
         fetch("/api/repos/" + encodeURIComponent(record.owner) + "/" + encodeURIComponent(record.repo) + "/mute", {
           method: "POST",
@@ -136,7 +137,7 @@
     var a = document.createElement("a");
     a.className = "detail";
     a.href = "/deployments/" + encodeURIComponent(record.id);
-    a.textContent = "Détail →";
+    a.innerHTML = "Détail " + Icons.svg("arrow-right");
     row.appendChild(a);
     return row;
   }
@@ -167,7 +168,7 @@
     el.innerHTML = "";
     if (!deployments.length) { el.innerHTML = '<p class="note">Rien à afficher pour l\'instant.</p>'; return; }
     deployments.slice(0, 80).forEach(function (r) {
-      var meta = STATUS_META[r.status] || { emoji: "⚪", label: r.status, color: "#6b7280" };
+      var meta = STATUS_META[r.status] || { icon: "circle", label: r.status, color: "#6b7280" };
       var dot = document.createElement("span");
       dot.style.background = meta.color;
       dot.title = r.owner + "/" + r.repo + " - " + meta.label + " · " + fmtDate(r.createdAt);
@@ -399,21 +400,23 @@
     el.innerHTML = "";
     if (!entries.length) { el.innerHTML = '<p class="note">Aucune entrée.</p>'; return; }
     var LABELS = {
-      login_success: "✅ Connexion réussie",
-      login_failure: "❌ Tentative de connexion échouée",
-      retry: "🔁 Relance déclenchée",
-      password_change: "🔑 Mot de passe changé",
+      login_success: { icon: "check-circle", text: "Connexion réussie" },
+      login_failure: { icon: "x-circle", text: "Tentative de connexion échouée" },
+      retry: { icon: "refresh-cw", text: "Relance déclenchée" },
+      password_change: { icon: "key", text: "Mot de passe changé" },
     };
     entries.forEach(function (e) {
       var row = document.createElement("div");
       row.className = "audit-row";
       var time = document.createElement("time");
       time.textContent = fmtDate(e.at);
-      var label = (LABELS[e.type] || e.type) +
+      var meta = LABELS[e.type];
+      var label = (meta ? meta.text : e.type) +
         (e.repo ? " - " + e.owner + "/" + e.repo : "") +
         (e.ip ? " (" + e.ip + ")" : "");
       var span = document.createElement("span");
-      span.textContent = label;
+      if (meta) span.appendChild(Icons.el(meta.icon));
+      span.appendChild(document.createTextNode(" " + label));
       row.appendChild(time);
       row.appendChild(span);
       el.appendChild(row);
@@ -448,9 +451,9 @@
 
   function copyText(btn, text) {
     var done = function () {
-      var original = btn.textContent;
-      btn.textContent = "✓ Copié";
-      setTimeout(function () { btn.textContent = original; }, 1500);
+      var original = btn.innerHTML;
+      btn.innerHTML = Icons.svg("check") + " Copié";
+      setTimeout(function () { btn.innerHTML = original; }, 1500);
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done).catch(function () { prompt("À copier :", text); });
@@ -498,7 +501,7 @@
       .then(function (r) {
         $("#pw-change-submit").disabled = false;
         if (!r.ok) { msg.textContent = r.body.error || "Échec du changement de mot de passe."; return; }
-        msg.textContent = r.body.warning ? "✓ Changé - " + r.body.warning : "✓ Mot de passe changé.";
+        msg.innerHTML = Icons.svg("check") + (r.body.warning ? " Changé - " + r.body.warning : " Mot de passe changé.");
         $("#pw-current").value = "";
         $("#pw-new").value = "";
         loadAuditLog();

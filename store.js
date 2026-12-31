@@ -31,6 +31,7 @@ function create(id, fields) {
     branch: fields.branch || null,
     appName: fields.appName || null,
     applicationId: fields.applicationId || null,
+    buildId: fields.buildId || null,
     environment: fields.environment || "production",
     appUrl: fields.appUrl || null,
     dokployLogUrl: fields.dokployLogUrl || null,
@@ -52,6 +53,18 @@ function create(id, fields) {
   return record;
 }
 
+function markSent(id, status) {
+  const record = records.get(id);
+  if (!record) return;
+  record.sentStatus = status;
+  persist();
+}
+
+function findByBuild(buildId) {
+  if (!buildId) return null;
+  return [...records.values()].find((r) => r.buildId === buildId) || null;
+}
+
 function update(id, status, description, times = {}) {
   const record = records.get(id);
   if (!record) return null;
@@ -59,6 +72,7 @@ function update(id, status, description, times = {}) {
   record.status = status;
   record.description = description;
   record.updatedAt = now;
+  if (times.buildId) record.buildId = times.buildId;
   if (times.startedAt) record.startedAt = times.startedAt;
   if (FINAL_STATUSES.has(status)) record.finishedAt = times.finishedAt || now;
   record.history.push({ status, description, at: record.finishedAt || now });
@@ -151,4 +165,4 @@ function previousSha(record) {
   return null;
 }
 
-module.exports = { create, update, get, list, latestByRepo, statsByRepo, previousSha, flush: persist.flush };
+module.exports = { create, update, markSent, findByBuild, get, list, latestByRepo, statsByRepo, previousSha, flush: persist.flush };

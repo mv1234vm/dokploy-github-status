@@ -187,13 +187,33 @@ function toDeploymentStatusState(state) {
   return state;
 }
 
-async function setGithubStatus(owner, repo, sha, state, description, url, logUrl, meta = {}) {
-  await closeStalePending(owner, repo, sha);
-
+// Le webhook et le poller annoncent souvent le même build en même temps : un repo est traité à la fois.
+const statusQueues = new Map();
+function setGithubStatus(owner, repo, ...rest) {
   const key = `${owner}/${repo}`;
+  const run = (statusQueues.get(key) || Promise.resolve()).then(() =>
+    applyGithubStatus(owner, repo, ...rest)
+  );
+  statusQueues.set(key, run.catch(() => {}));
+  return run;
+}
+
+async function applyGithubStatus(owner, repo, sha, state, description, url, logUrl, meta = {}) {
+  const key = `${owner}/${repo}`;
+  const known = store.findByBuild(meta.buildId);
+  if (known) {
+    if (known.sentStatus === state || (state === "pending" && known.status !== "pending")) return;
+    sha = known.sha;
+  } else {
+    await closeStalePending(owner, repo, sha);
+  }
+
   const open = pendingByRepo.get(key);
+  const openBuildId = open && store.get(open.deploymentId)?.buildId;
   let deploymentId;
-  if (open && open.sha === sha) {
+  if (known) {
+    deploymentId = known.id;
+  } else if (open && open.sha === sha && !(openBuildId && meta.buildId)) {
     deploymentId = open.deploymentId;
   } else {
     const deployment = await githubPost(
@@ -222,6 +242,7 @@ async function setGithubStatus(owner, repo, sha, state, description, url, logUrl
       dokployLogUrl: logUrl || null,
       status: state,
       description,
+      buildId: meta.buildId,
       startedAt: meta.startedAt,
       finishedAt: meta.finishedAt,
     });
@@ -248,6 +269,7 @@ async function setGithubStatus(owner, repo, sha, state, description, url, logUrl
   });
   if (commitState === "pending") pendingByRepo.set(key, { sha, deploymentId });
   else if (open && open.deploymentId === deploymentId) pendingByRepo.delete(key);
+  store.markSent(deploymentId, state);
   console.log(`[github] commit status : state=${commitState}`);
 
   fireOutgoingWebhook({
@@ -278,6 +300,9 @@ function fireOutgoingWebhook(payload) {
 }
 
 const pendingByRepo = new Map();
+for (const r of store.latestByRepo()) {
+  if (r.status === "pending") pendingByRepo.set(`${r.owner}/${r.repo}`, { sha: r.sha, deploymentId: r.id });
+}
 
 async function closeStalePending(owner, repo, keepSha) {
   const key = `${owner}/${repo}`;
@@ -387,7 +412,7 @@ function appIdFromLink(link) {
   return m ? m[1] : null;
 }
 
-async function dokployTimes(applicationId) {
+async function lastFinishedBuild(applicationId) {
   if (!applicationId) return {};
   try {
     const deployments = await dokployGet(
@@ -397,7 +422,7 @@ async function dokployTimes(applicationId) {
     // Un build suivant peut déjà tourner ; la limite d'âge évite de reprendre les heures d'un ancien build.
     const build = deployments.find((d) => d.finishedAt);
     if (!build || Date.now() - new Date(build.finishedAt).getTime() > 60000) return {};
-    return { startedAt: build.startedAt, finishedAt: build.finishedAt };
+    return { buildId: build.deploymentId, startedAt: build.startedAt, finishedAt: build.finishedAt };
   } catch (err) {
     console.warn("[webhook] heures Dokploy indisponibles :", err.message);
     return {};
@@ -534,73 +559,72 @@ async function pollOnce() {
       console.warn(`[poll] deployment.all indisponible pour ${repo.owner}/${repo.repo} :`, err.message);
       continue;
     }
-    const latest = Array.isArray(deployments) ? deployments[0] : null;
-    if (!latest) continue;
-    const status = String(latest.status || "").toLowerCase();
+    if (!Array.isArray(deployments)) continue;
 
-    if (status === "running") {
-      if (seenDeployments.get(id) === latest.deploymentId) continue;
-      seenDeployments.set(id, latest.deploymentId);
-      try {
-        const sha = await getHeadSha(repo.owner, repo.repo, repo.branch);
-        const mapped = STATE_MAP.pending;
-        await setGithubStatus(
-          repo.owner,
-          repo.repo,
-          sha,
-          mapped.state,
-          mapped.description,
-          repo.url,
-          dokployBase ? `${dokployBase}/dashboard/projects` : undefined,
-          { appName: repo.appName, branch: repo.branch, environment: "production", applicationId: repo.applicationId, startedAt: latest.startedAt }
-        );
-        console.log(
-          `[poll] ${repo.owner}/${repo.repo} en cours -> pending (${sha.slice(0, 7)})`
-        );
-      } catch (err) {
-        console.error("[poll] échec pending :", err.message);
-      }
-      continue;
-    }
-
-    if (status === "done" || status === "error") {
-      if (seenFinal.get(id) === latest.deploymentId) continue;
+    const toClose = deployments
+      .filter((d) => d.status !== "running" && store.findByBuild(d.deploymentId)?.status === "pending")
+      .reverse();
+    const latest = deployments[0];
+    if (
+      latest &&
+      (latest.status === "done" || latest.status === "error") &&
+      !store.findByBuild(latest.deploymentId) &&
+      seenFinal.get(id) !== latest.deploymentId
+    ) {
+      seenFinal.set(id, latest.deploymentId);
       const finishedAt = new Date(
         latest.finishedAt || latest.startedAt || latest.createdAt || 0
       ).getTime();
-      if (!finishedAt || Date.now() - finishedAt > CATCHUP_MAX_AGE_MS) {
-        seenFinal.set(id, latest.deploymentId);
-        continue;
-      }
-      const WEBHOOK_GRACE_MS = 90 * 1000;
-      if (
-        seenDeployments.get(id) === latest.deploymentId &&
-        Date.now() - finishedAt < WEBHOOK_GRACE_MS
-      ) {
-        continue;
-      }
-      seenFinal.set(id, latest.deploymentId);
-      const sha = shaFromDeployment(latest);
-      if (!sha) continue;
-      try {
-        const mapped = STATE_MAP[status === "done" ? "success" : "failure"];
-        await setGithubStatus(
-          repo.owner,
-          repo.repo,
-          sha,
-          mapped.state,
-          mapped.description,
-          repo.url,
-          dokployBase ? `${dokployBase}/dashboard/projects` : undefined,
-          { appName: repo.appName, branch: repo.branch, environment: "production", applicationId: repo.applicationId, startedAt: latest.startedAt, finishedAt: latest.finishedAt }
-        );
-        console.log(
-          `[poll] rattrapage statut final : ${repo.owner}/${repo.repo} ${sha.slice(0, 7)} -> ${mapped.state}`
-        );
-      } catch (err) {
-        console.error("[poll] échec rattrapage :", err.message);
-      }
+      if (Date.now() - finishedAt <= CATCHUP_MAX_AGE_MS) toClose.push(latest);
     }
+    for (const build of toClose) await closeBuild(repo, build);
+
+    if (latest?.status !== "running" || seenDeployments.get(id) === latest.deploymentId) continue;
+    seenDeployments.set(id, latest.deploymentId);
+    try {
+      const sha = await getHeadSha(repo.owner, repo.repo, repo.branch);
+      await setBuildStatus(repo, latest, sha, STATE_MAP.pending);
+      console.log(
+        `[poll] ${repo.owner}/${repo.repo} en cours -> pending (${sha.slice(0, 7)})`
+      );
+    } catch (err) {
+      console.error("[poll] échec pending :", err.message);
+    }
+  }
+}
+
+function setBuildStatus(repo, build, sha, mapped) {
+  return setGithubStatus(
+    repo.owner,
+    repo.repo,
+    sha,
+    mapped.state,
+    mapped.description,
+    repo.url,
+    dokployBase ? `${dokployBase}/dashboard/projects` : undefined,
+    {
+      appName: repo.appName,
+      branch: repo.branch,
+      environment: "production",
+      applicationId: repo.applicationId,
+      buildId: build.deploymentId,
+      startedAt: build.startedAt,
+      finishedAt: build.finishedAt,
+    }
+  );
+}
+
+async function closeBuild(repo, build) {
+  const sha = store.findByBuild(build.deploymentId)?.sha || shaFromDeployment(build);
+  if (!sha) return;
+  const mapped = STATE_MAP[build.status === "done" ? "success" : "failure"];
+  try {
+    await setBuildStatus(repo, build, sha, mapped);
+    console.log(
+      `[poll] statut final : ${repo.owner}/${repo.repo} ${sha.slice(0, 7)} -> ${mapped.state}`
+    );
+  } catch (err) {
+    console.error("[poll] échec statut final :", err.message);
   }
 }
 
@@ -710,7 +734,7 @@ app.post("/webhook", async (req, res) => {
   );
 
   try {
-    const times = mapped.state === "pending" ? {} : await dokployTimes(intent.applicationId);
+    const build = mapped.state === "pending" ? {} : await lastFinishedBuild(intent.applicationId);
     let sha = intent.sha;
     if (!SHA_RE.test(sha || "")) {
       sha = await getHeadSha(intent.owner, intent.repo, intent.branch);
@@ -724,7 +748,7 @@ app.post("/webhook", async (req, res) => {
       mapped.description,
       intent.url,
       intent.logUrl,
-      { appName: intent.appName, branch: intent.branch, environment: "production", applicationId: intent.applicationId, ...times }
+      { appName: intent.appName, branch: intent.branch, environment: "production", applicationId: intent.applicationId, ...build }
     );
     console.log("[webhook] statuts GitHub mis à jour avec succès");
     return res.json({ ok: true, state: mapped.state });

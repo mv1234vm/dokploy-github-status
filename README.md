@@ -345,12 +345,12 @@ manuellement via curl à chaque changement (voir [Test manuel](#test-manuel)).
   resterait bloqué en 🟠. Le service referme automatiquement l'ancien pending
   dès qu'un nouveau lui succède sur le même repo.
 - **Statuts jamais posés** (webhook manqué) : appels GitHub réessayés (2
-  tentatives, backoff) sur erreur réseau/5xx. Le sondage périodique sert de
-  filet de rattrapage, y compris pour un déploiement déjà vu en `running` par
-  ce service : si le webhook Dokploy ne pose pas le statut final dans les 90
-  secondes qui suivent sa fin (notification perdue, secret désynchronisé…),
-  le poller le pose lui-même - un déploiement ne reste plus bloqué en 🟠
-  indéfiniment juste parce que le webhook a échoué une fois.
+  tentatives, backoff) sur erreur réseau/5xx. Le sondage périodique pose
+  lui-même le statut final dès qu'il voit le build terminé dans Dokploy, sans
+  attendre le webhook.
+- **Doublons** : chaque enregistrement garde l'identifiant du build Dokploy
+  (`buildId`). Webhook, sondage et redémarrage retombent donc sur le même
+  GitHub Deployment.
 - **Rafale au redémarrage** évitée par `CATCHUP_MAX_AGE_MS` : seuls les
   déploiements terminés récemment sont rattrapés, pas tout l'historique.
 - **Alerte poller en panne** : `/health` expose `pollFailureStreak` /
@@ -360,14 +360,11 @@ manuellement via curl à chaque changement (voir [Test manuel](#test-manuel)).
 
 Honnêtes sur ce que ce service ne fait pas (encore), ou pas bien :
 
-- **Tout l'état du poller est en mémoire, perdu à chaque redémarrage** -
-  `pendingByRepo`, le cache repo par app, les ids d'app déjà vus. Un
-  redémarrage qui tombe pile pendant un build en cours peut faire créer un
-  second GitHub Deployment pour ce même déploiement (l'ancien reste
-  `in_progress`), et un redémarrage juste après coupe temporairement la
-  détection "en cours" pour toutes les apps tant qu'elles n'ont pas été
-  revues au moins une fois. Seul l'historique (`store.js`) est persisté sur
-  disque, pas cet état de suivi.
+- **Une partie de l'état du poller est en mémoire, perdue à chaque
+  redémarrage** : le cache repo par app et les ids d'app déjà vus. La détection
+  "en cours" est coupée pour une app tant qu'elle n'a pas été revue au moins
+  une fois. Les déploiements en cours, eux, sont relus depuis l'historique
+  (`store.js`).
 - **Ce service qui se surveille lui-même est un cas particulier fragile** :
   chaque déploiement de `dokploy-github-status` redémarre le processus qui
   est censé poser son propre statut - exactement le pire moment pour perdre
@@ -381,7 +378,7 @@ Honnêtes sur ce que ce service ne fait pas (encore), ou pas bien :
   "Relancer" relance le déploiement courant, il ne restaure pas une version
   antérieure.
 - **Pas de rattrapage au-delà de `CATCHUP_MAX_AGE_MS`** : un déploiement
-  resté bloqué plus longtemps que la fenêtre de rattrapage (15 min par
+  jamais vu en cours par ce service et terminé depuis plus longtemps que la fenêtre de rattrapage (15 min par
   défaut) à cause d'un redémarrage du service ne sera jamais corrigé tout
   seul - il faut reposter son statut manuellement via `/webhook` (voir [Test
   manuel](#test-manuel)) ou attendre le prochain déploiement réel du même

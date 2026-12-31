@@ -103,3 +103,10 @@ test("durations use the build times given by Dokploy, not the reception times", 
   assert.equal(created.startedAt, startedAt);
   assert.equal(store.statsByRepo()["v/times-test"].avgDurationMs, 40000);
 });
+
+test("findByBuild() finds the record of a Dokploy build", () => {
+  store.create("7001", { owner: "u", repo: "build-test", sha: "s1", status: "pending", description: "...", buildId: "b1" });
+  assert.equal(store.findByBuild("b1").id, "7001");
+  assert.equal(store.findByBuild("b2"), null);
+  assert.equal(store.findByBuild(undefined), null);
+});

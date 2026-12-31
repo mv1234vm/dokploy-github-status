@@ -233,7 +233,9 @@ lien GitHub ne donne **jamais** accès ici, seul `DASHBOARD_PASSWORD` (jeton
 de session) le permet.
 
 **Vue d'ensemble**
-- Frise d'activité globale (tous sites), un point coloré par déploiement.
+- Titre qui résume l'état (sites en échec, sinon déploiements en cours), sites
+  en échec listés en premier.
+- Frise d'activité, une barre colorée par déploiement, la plus récente à droite.
 - Par site : sparkline des déploiements/jour (14 j), taux de succès (20
   derniers), durée moyenne de build - un `pending` qui dépasse 1,5× cette
   moyenne est signalé en rouge. Badge d'ancienneté (orange au-delà de 30 j
@@ -431,8 +433,8 @@ test/                tests unitaires (node:test) sur store.js, auth.js, json-fil
 Dockerfile           image de déploiement (node:20-alpine, avec HEALTHCHECK)
 ```
 
-Chaque page a son HTML (`views/`), sa feuille de style et son script dédiés
-(`public/`) - aucun gabarit JS ne génère de HTML ou de CSS en les concaténant
+Chaque page a son HTML (`views/`) et son script dédié (`public/`) ; la feuille
+de style `public/app.css` est commune - aucun gabarit JS ne génère de HTML ou de CSS en les concaténant
 dans des chaînes de caractères.
 
 ## Développement local

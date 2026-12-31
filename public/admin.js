@@ -1,5 +1,5 @@
 (function () {
-  var STATUS_META = window.STATUS_META;
+  var statusMeta = window.statusMeta;
   var STALE_MS = 30 * 24 * 60 * 60 * 1000;
   var REFRESH_MS = 8000;
   var $ = function (sel) { return document.querySelector(sel); };
@@ -56,17 +56,10 @@
     return { text: text, stale: stale };
   }
 
-  function fmtDurationMs(ms) {
-    if (ms == null) return "-";
-    var s = Math.round(ms / 1000);
-    if (s < 60) return s + "s";
-    return Math.floor(s / 60) + "min " + (s % 60) + "s";
-  }
-
   function sparkline(days) {
     if (!days || !days.length) return "";
     var max = Math.max.apply(null, days.concat([1]));
-    var w = 4, gap = 2, h = 18;
+    var w = 4, gap = 2, h = 20;
     var bars = days.map(function (v, i) {
       var barH = Math.max(2, Math.round((v / max) * h));
       var x = i * (w + gap);
@@ -76,103 +69,145 @@
     return '<svg class="sparkline" width="' + totalW + '" height="' + h + '" viewBox="0 0 ' + totalW + ' ' + h + '" title="Déploiements / jour, 14 derniers jours">' + bars + '</svg>';
   }
 
-  function rowFor(record, opts) {
-    opts = opts || {};
-    var meta = STATUS_META[record.status] || { icon: "circle", label: record.status };
+  function cell(cls, text) {
+    var el = document.createElement("span");
+    el.className = cls;
+    el.textContent = text;
+    return el;
+  }
+
+  function baseRow(record, cls, icon, color) {
+    var row = document.createElement("li");
+    row.className = "row " + cls;
+    var state = cell("state", "");
+    state.appendChild(Icons.el(icon, 18));
+    state.style.color = color;
+    state.title = statusMeta(record.status).label;
+    var main = cell("main", "");
+    var name = document.createElement("a");
+    name.className = "name";
+    name.href = "/deployments/" + encodeURIComponent(record.id);
+    name.textContent = record.repo;
+    name.title = record.owner + "/" + record.repo;
+    main.appendChild(name);
+    row.appendChild(state);
+    row.appendChild(main);
+    return row;
+  }
+
+  function ageCell(iso) {
+    var age = fmtAge(iso);
+    var el = cell("num age" + (age.stale ? " stale" : ""), age.text);
+    el.title = fmtDate(iso);
+    return el;
+  }
+
+  function deployRow(record) {
+    var meta = statusMeta(record.status);
+    var row = baseRow(record, "deploy", meta.icon, meta.color);
+    var note = statusNote(record.description);
+    row.querySelector(".main").appendChild(cell("sub", " " + meta.label + (note ? " · " + note : "")));
+    row.appendChild(cell("ref mono", [record.branch, (record.sha || "").slice(0, 7)].filter(Boolean).join(" · ")));
+    row.appendChild(cell("num duration", fmtDuration(record.startedAt || record.createdAt, record.finishedAt)));
+    row.appendChild(ageCell(record.finishedAt || record.createdAt));
+    return row;
+  }
+
+  function siteRow(record) {
+    var meta = statusMeta(record.status);
     var repoKey = record.owner + "/" + record.repo;
     var muted = mutedRepos.indexOf(repoKey) !== -1;
-    var row = document.createElement("div");
-    row.className = "row" + (muted && opts.withHealth ? " muted" : "");
-    row.innerHTML =
-      '<span class="emoji">' + Icons.svg(muted && opts.withHealth ? "tool" : meta.icon) + "</span>" +
-      "<span><span class=\"name\">" + repoKey + "</span><br>" +
-      "<span class=\"sub\">" + (muted && opts.withHealth ? "Maintenance - " : "") + meta.label + (record.description ? " - " + record.description : "") + " · " + fmtDate(record.updatedAt) + "</span></span>";
-    if (!muted || !opts.withHealth) row.querySelector(".emoji svg").style.color = meta.color || "";
+    var row = baseRow(record, "site" + (muted ? " muted" : ""), muted ? "tool" : meta.icon, muted ? "" : meta.color);
+    var note = statusNote(record.description);
+    var sub = cell("sub", (muted ? "Maintenance · " : "") + meta.label + (note ? " · " + note : ""));
+    sub.style.display = "block";
+    row.querySelector(".main").appendChild(sub);
 
-    if (opts.withHealth) {
-      var s = stats[repoKey];
-      if (s) {
-        var stats_ = document.createElement("span");
-        stats_.className = "stats";
-        stats_.innerHTML = sparkline(s.days);
-        if (s.successRate != null) {
-          var rate = document.createElement("span");
-          rate.className = "success-rate " + (s.successRate >= 90 ? "good" : s.successRate >= 60 ? "mid" : "bad");
-          rate.textContent = s.successRate + "%";
-          rate.title = s.sampleSize + " derniers déploiements";
-          stats_.appendChild(rate);
-        }
-        var elapsed = record.status === "pending" ? Date.now() - new Date(record.startedAt || record.createdAt).getTime() : null;
-        var slow = elapsed != null && s.avgDurationMs && elapsed > s.avgDurationMs * 1.5;
-        var dur = document.createElement("span");
-        dur.className = "avg-duration" + (slow ? " slow" : "");
-        dur.innerHTML = slow
-          ? Icons.svg("alert-triangle") + " " + fmtDurationMs(elapsed) + " (moy. " + fmtDurationMs(s.avgDurationMs) + ")"
-          : "moy. " + fmtDurationMs(s.avgDurationMs);
-        stats_.appendChild(dur);
-        row.appendChild(stats_);
-      }
+    var s = stats[repoKey] || {};
+    var chart = cell("sparkline", "");
+    chart.innerHTML = sparkline(s.days);
+    chart.title = "Déploiements par jour, 14 derniers jours";
+    row.appendChild(chart);
 
-      var age = fmtAge(record.updatedAt);
-      var ageSpan = document.createElement("span");
-      ageSpan.className = "age" + (age.stale ? " stale" : "");
-      ageSpan.textContent = age.text;
-      row.appendChild(ageSpan);
-
-      var muteBtn = document.createElement("button");
-      muteBtn.type = "button";
-      muteBtn.className = "mute-btn" + (muted ? " active" : "");
-      muteBtn.innerHTML = Icons.svg("tool") + " " + (muted ? "Maintenance" : "Marquer maintenance");
-      muteBtn.addEventListener("click", function () {
-        fetch("/api/repos/" + encodeURIComponent(record.owner) + "/" + encodeURIComponent(record.repo) + "/mute", {
-          method: "POST",
-          headers: authHeader(),
-        })
-          .then(function (res) { return res.json(); })
-          .then(function () { load(true); });
-      });
-      row.appendChild(muteBtn);
+    var rate = cell("num rate", s.successRate == null ? "-" : s.successRate + " %");
+    if (s.successRate != null) {
+      rate.classList.add(s.successRate >= 90 ? "good" : s.successRate >= 60 ? "mid" : "bad");
+      rate.title = "Taux de succès, " + s.sampleSize + " derniers déploiements";
     }
+    row.appendChild(rate);
 
-    var a = document.createElement("a");
-    a.className = "detail";
-    a.href = "/deployments/" + encodeURIComponent(record.id);
-    a.innerHTML = "Détail " + Icons.svg("arrow-right");
-    row.appendChild(a);
+    var start = record.startedAt || record.createdAt;
+    var avg = s.avgDurationMs == null ? "-" : fmtDuration(0, s.avgDurationMs);
+    var slow = record.status === "pending" && s.avgDurationMs && Date.now() - new Date(start) > s.avgDurationMs * 1.5;
+    var dur = cell("num duration" + (slow ? " slow" : ""), slow ? " " + fmtDuration(start) : "moy. " + avg);
+    if (slow) {
+      dur.prepend(Icons.el("alert-triangle", 14));
+      dur.title = "Durée moyenne : " + avg;
+    }
+    row.appendChild(dur);
+    row.appendChild(ageCell(record.updatedAt));
+
+    var muteBtn = document.createElement("button");
+    muteBtn.type = "button";
+    muteBtn.className = "btn quiet square" + (muted ? " active" : "");
+    muteBtn.innerHTML = Icons.svg("tool");
+    muteBtn.title = muted ? "Retirer la maintenance" : "Marquer maintenance";
+    muteBtn.setAttribute("aria-label", muteBtn.title + " : " + record.repo);
+    muteBtn.addEventListener("click", function () {
+      fetch("/api/repos/" + encodeURIComponent(record.owner) + "/" + encodeURIComponent(record.repo) + "/mute", {
+        method: "POST",
+        headers: authHeader(),
+      })
+        .then(function (res) { return res.json(); })
+        .then(function () { load(true); });
+    });
+    row.appendChild(muteBtn);
     return row;
   }
 
   function renderList() {
     var list = $("#list");
     list.innerHTML = "";
-    if (!loadedDeployments.length) list.innerHTML = '<p class="note">Aucun déploiement ne correspond.</p>';
-    loadedDeployments.forEach(function (r) { list.appendChild(rowFor(r, {})); });
+    if (!loadedDeployments.length) list.innerHTML = '<li class="row note">Aucun déploiement ne correspond.</li>';
+    loadedDeployments.forEach(function (r) { list.appendChild(deployRow(r)); });
 
     var shown = loadedDeployments.length;
     $("#pager-count").textContent = currentTotal
-      ? shown + " / " + currentTotal + " déploiement(s)"
+      ? shown + " / " + currentTotal + " déploiement" + (currentTotal > 1 ? "s" : "")
       : "";
     $("#load-more").hidden = shown >= currentTotal;
   }
 
-  function renderHealth(health) {
-    var el = $("#health");
-    el.innerHTML = "";
-    if (!health.length) el.innerHTML = '<p class="note">Aucun déploiement suivi pour l\'instant.</p>';
-    health.forEach(function (r) { el.appendChild(rowFor(r, { withHealth: true })); });
+  function severity(r) {
+    if (mutedRepos.indexOf(r.owner + "/" + r.repo) !== -1) return 3;
+    return r.status === "failure" || r.status === "error" ? 0 : r.status === "pending" ? 1 : 2;
   }
 
-  function renderTimeline(deployments, filtered) {
-    $("#timeline-title").textContent = filtered ? "Activité récente (filtrée)" : "Activité récente (tous sites)";
+  function renderHealth(health) {
+    var failing = health.filter(function (r) { return severity(r) === 0; }).length;
+    var running = health.filter(function (r) { return severity(r) === 1; }).length;
+    $("#verdict").textContent = !health.length ? "Aucun déploiement suivi pour l'instant"
+      : failing ? failing + (failing > 1 ? " sites en échec" : " site en échec")
+      : running ? running + (running > 1 ? " déploiements en cours" : " déploiement en cours")
+      : "Aucun site en échec";
+    var el = $("#health");
+    el.innerHTML = "";
+    health
+      .slice()
+      .sort(function (a, b) { return severity(a) - severity(b); })
+      .forEach(function (r) { el.appendChild(siteRow(r)); });
+  }
+
+  function renderTimeline(deployments) {
     var el = $("#timeline");
     el.innerHTML = "";
-    if (!deployments.length) { el.innerHTML = '<p class="note">Rien à afficher pour l\'instant.</p>'; return; }
-    deployments.slice(0, 80).forEach(function (r) {
-      var meta = STATUS_META[r.status] || { icon: "circle", label: r.status, color: "#6b7280" };
-      var dot = document.createElement("span");
-      dot.style.background = meta.color;
-      dot.title = r.owner + "/" + r.repo + " - " + meta.label + " · " + fmtDate(r.createdAt);
-      el.appendChild(dot);
+    el.hidden = !deployments.length;
+    deployments.slice(0, 80).reverse().forEach(function (r) {
+      var meta = statusMeta(r.status);
+      var bar = document.createElement("span");
+      bar.style.background = meta.color;
+      bar.title = r.owner + "/" + r.repo + " - " + meta.label + " · " + fmtDate(r.createdAt);
+      el.appendChild(bar);
     });
   }
 
@@ -201,7 +236,7 @@
         if (reset) checkForNewFailures(data.health);
         renderHealth(data.health);
         renderList();
-        if (reset) renderTimeline(data.deployments, !!(f.status || f.search));
+        if (reset) renderTimeline(data.deployments);
         show($("#app"));
         hide($("#loading"));
         $("#logout").hidden = false;
@@ -286,7 +321,8 @@
   }
 
   function updateNotifButton() {
-    $("#notif-toggle").className = notificationsEnabled() ? "active" : "";
+    $("#notif-toggle").classList.toggle("active", notificationsEnabled());
+    $("#notif-toggle").setAttribute("aria-pressed", String(notificationsEnabled()));
   }
 
   $("#notif-toggle").addEventListener("click", function () {
@@ -441,12 +477,8 @@
   });
   $("#audit-since").addEventListener("change", loadAuditLog);
 
-  $("#toggle-security").addEventListener("click", function () {
-    var panel = $("#security-panel");
-    var willShow = panel.hidden;
-    panel.hidden = !willShow;
-    $("#toggle-security").textContent = willShow ? "Masquer" : "Afficher";
-    if (willShow) loadAuditLog();
+  $("#security-panel").addEventListener("toggle", function () {
+    if (this.open) loadAuditLog();
   });
 
   function copyText(btn, text) {
@@ -463,12 +495,8 @@
   }
 
   var webhookConfig = null;
-  $("#toggle-config").addEventListener("click", function () {
-    var panel = $("#config-panel");
-    var willShow = panel.hidden;
-    panel.hidden = !willShow;
-    $("#toggle-config").textContent = willShow ? "Masquer" : "Afficher";
-    if (willShow && !webhookConfig) {
+  $("#config-panel").addEventListener("toggle", function () {
+    if (this.open && !webhookConfig) {
       fetch("/api/webhook-config", { headers: authHeader() })
         .then(function (res) { return res.json(); })
         .then(function (data) {

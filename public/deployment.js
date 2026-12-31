@@ -1,5 +1,5 @@
 (function () {
-  var STATUS_META = window.STATUS_META;
+  var statusMeta = window.statusMeta;
   var id = location.pathname.replace(/^\/deployments\//, "").split(/[/?#]/)[0];
   var params = new URLSearchParams(location.search);
   var linkToken = params.get("t");
@@ -47,37 +47,14 @@
     try { return new Date(iso).toLocaleString(); } catch (e) { return iso; }
   }
 
-  function fmtDuration(start, end) {
-    if (!start) return "-";
-    var ms = new Date(end || Date.now()) - new Date(start);
-    if (!(ms >= 0)) return "-";
-    var s = Math.round(ms / 1000);
-    if (s < 60) return s + " s";
-    var m = Math.floor(s / 60);
-    return m + " min " + (s % 60) + " s";
-  }
-
   function render(record) {
-    var meta = STATUS_META[record.status] || { icon: "circle", label: record.status, color: "#6b7280", poll: false };
-    var banner = $("#status-banner");
-    banner.style.background = meta.color + "1a";
-    banner.style.color = meta.color;
-    $("#status-emoji").innerHTML = Icons.svg(meta.icon, 24);
-    $("#status-label").textContent = meta.label;
-    $("#status-sub").textContent = record.description || "";
-
-    var bar = $("#bar-wrap");
-    if (meta.poll) {
-      if (!bar) {
-        bar = document.createElement("div");
-        bar.id = "bar-wrap";
-        bar.className = "bar";
-        bar.innerHTML = "<div></div>";
-        banner.appendChild(bar);
-      }
-    } else if (bar) {
-      bar.remove();
-    }
+    var meta = statusMeta(record.status);
+    var duration = fmtDuration(record.startedAt || record.createdAt, record.finishedAt);
+    $("#status-icon").innerHTML = Icons.svg(meta.icon, 32);
+    $("#status-icon").style.color = meta.color;
+    $("#status-label").textContent = meta.label + (duration === "-" ? "" : " " + meta.since + " " + duration);
+    $("#status-sub").textContent = statusNote(record.description);
+    $("#bar").hidden = !meta.poll;
 
     $("#f-repo").textContent = record.owner + "/" + record.repo;
     $("#f-id").textContent = record.id;
@@ -87,7 +64,6 @@
     $("#f-sha").textContent = record.sha ? record.sha.slice(0, 12) : "-";
     $("#f-created").textContent = fmtDate(record.startedAt || record.createdAt);
     $("#f-finished").textContent = record.finishedAt ? fmtDate(record.finishedAt) : "-";
-    $("#f-duration").textContent = fmtDuration(record.startedAt || record.createdAt, record.finishedAt);
 
     var actions = $("#actions");
     actions.innerHTML = "";
@@ -106,7 +82,7 @@
       var retryBtn = document.createElement("button");
       retryBtn.type = "button";
       retryBtn.textContent = "Relancer";
-      retryBtn.className = "retry-btn";
+      retryBtn.className = "btn danger";
       retryBtn.addEventListener("click", function () {
         retryBtn.disabled = true;
         retryBtn.textContent = "Relance en cours…";
@@ -131,17 +107,19 @@
     var tl = $("#timeline");
     tl.innerHTML = "";
     (record.history || []).forEach(function (h) {
-      var hm = STATUS_META[h.status] || { icon: "circle", label: h.status };
+      var hm = statusMeta(h.status);
+      var note = statusNote(h.description);
       var li = document.createElement("li");
-      var time = document.createElement("time");
-      time.textContent = fmtDate(h.at).split(", ")[1] || fmtDate(h.at);
-      var span = document.createElement("span");
       var icon = Icons.el(hm.icon);
-      if (hm.color) icon.style.color = hm.color;
-      span.appendChild(icon);
-      span.appendChild(document.createTextNode(" " + hm.label + (h.description ? " - " + h.description : "")));
-      li.appendChild(time);
+      icon.style.color = hm.color;
+      var span = document.createElement("span");
+      span.textContent = hm.label + (note ? " · " + note : "");
+      var time = document.createElement("time");
+      time.dateTime = h.at;
+      time.textContent = new Date(h.at).toLocaleTimeString();
+      li.appendChild(icon);
       li.appendChild(span);
+      li.appendChild(time);
       tl.appendChild(li);
     });
 
@@ -156,6 +134,7 @@
 
   function addAction(container, label, href) {
     var a = document.createElement("a");
+    a.className = "btn";
     a.href = href;
     a.target = "_blank";
     a.rel = "noopener noreferrer";

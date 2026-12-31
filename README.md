@@ -206,7 +206,9 @@ page générique qui mélangerait plusieurs déploiements.
 **Contenu** : statut coloré (🟠 en cours / 🟢 réussi / 🔴 échoué), projet,
 branche, commit, environnement, dates, durée, timeline des changements
 d'état, liens vers GitHub / le commit / le déploiement précédent (comparaison
-de diff) / le site déployé / les logs Dokploy. Rafraîchissement auto toutes
+de diff) / le site déployé / les logs Dokploy. La durée est celle du build
+mesurée par Dokploy ; sans `DOKPLOY_API_KEY`, elle est estimée d'après l'heure
+de réception des événements. Rafraîchissement auto toutes
 les 5 s tant que le déploiement est en cours. Bouton **Relancer** sur un
 échec (voir plus bas). Thème clair/sombre manuel (🌓).
 

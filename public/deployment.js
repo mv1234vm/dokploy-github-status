@@ -85,9 +85,9 @@
     $("#f-env").textContent = record.environment || "-";
     $("#f-branch").textContent = record.branch || "-";
     $("#f-sha").textContent = record.sha ? record.sha.slice(0, 12) : "-";
-    $("#f-created").textContent = fmtDate(record.createdAt);
+    $("#f-created").textContent = fmtDate(record.startedAt || record.createdAt);
     $("#f-finished").textContent = record.finishedAt ? fmtDate(record.finishedAt) : "-";
-    $("#f-duration").textContent = fmtDuration(record.createdAt, record.finishedAt);
+    $("#f-duration").textContent = fmtDuration(record.startedAt || record.createdAt, record.finishedAt);
 
     var actions = $("#actions");
     actions.innerHTML = "";

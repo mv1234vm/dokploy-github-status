@@ -89,3 +89,17 @@ test("statsByRepo() computes a success rate and an average duration from final r
   assert.equal(stats.successRate, 50);
   assert.equal(stats.days.length, 14);
 });
+
+test("durations use the build times given by Dokploy, not the reception times", () => {
+  const startedAt = "2026-01-01T10:00:00.000Z";
+  const finishedAt = "2026-01-01T10:00:40.000Z";
+  const base = { owner: "v", repo: "times-test", sha: "s1", description: "..." };
+  store.create("6000", { ...base, status: "success" });
+  store.create("6001", { ...base, status: "pending" });
+  store.update("6001", "pending", "...", { startedAt });
+  const updated = store.update("6001", "success", "ok", { startedAt, finishedAt });
+  assert.equal(updated.finishedAt, finishedAt);
+  const created = store.create("6002", { ...base, status: "success", startedAt, finishedAt });
+  assert.equal(created.startedAt, startedAt);
+  assert.equal(store.statsByRepo()["v/times-test"].avgDurationMs, 40000);
+});

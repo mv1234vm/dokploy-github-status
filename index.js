@@ -208,7 +208,7 @@ async function setGithubStatus(owner, repo, sha, state, description, url, logUrl
   const details = ownPageUrl || logUrl || url;
 
   if (store.get(deploymentId)) {
-    store.update(deploymentId, state, description);
+    store.update(deploymentId, state, description, meta);
   } else {
     store.create(deploymentId, {
       owner,
@@ -222,6 +222,8 @@ async function setGithubStatus(owner, repo, sha, state, description, url, logUrl
       dokployLogUrl: logUrl || null,
       status: state,
       description,
+      startedAt: meta.startedAt,
+      finishedAt: meta.finishedAt,
     });
   }
 
@@ -380,6 +382,28 @@ function repoFromApp(a) {
   return null;
 }
 
+function appIdFromLink(link) {
+  const m = String(link || "").match(/\/application\/([^/?#]+)/);
+  return m ? m[1] : null;
+}
+
+async function dokployTimes(applicationId) {
+  if (!applicationId) return {};
+  try {
+    const deployments = await dokployGet(
+      `/api/deployment.all?applicationId=${encodeURIComponent(applicationId)}`
+    );
+    if (!Array.isArray(deployments)) return {};
+    // Un build suivant peut déjà tourner ; la limite d'âge évite de reprendre les heures d'un ancien build.
+    const build = deployments.find((d) => d.finishedAt);
+    if (!build || Date.now() - new Date(build.finishedAt).getTime() > 60000) return {};
+    return { startedAt: build.startedAt, finishedAt: build.finishedAt };
+  } catch (err) {
+    console.warn("[webhook] heures Dokploy indisponibles :", err.message);
+    return {};
+  }
+}
+
 async function resolveViaDokploy(buildLink) {
   if (!DOKPLOY_API_KEY) return null;
   let appId;
@@ -389,8 +413,7 @@ async function resolveViaDokploy(buildLink) {
       dokployBase = u.origin;
       startPoller();
     }
-    const m = u.pathname.match(/\/application\/([^/?#]+)/);
-    appId = m && m[1];
+    appId = appIdFromLink(u.pathname);
   } catch {
     return null;
   }
@@ -529,7 +552,7 @@ async function pollOnce() {
           mapped.description,
           repo.url,
           dokployBase ? `${dokployBase}/dashboard/projects` : undefined,
-          { appName: repo.appName, branch: repo.branch, environment: "production", applicationId: repo.applicationId }
+          { appName: repo.appName, branch: repo.branch, environment: "production", applicationId: repo.applicationId, startedAt: latest.startedAt }
         );
         console.log(
           `[poll] ${repo.owner}/${repo.repo} en cours -> pending (${sha.slice(0, 7)})`
@@ -569,7 +592,7 @@ async function pollOnce() {
           mapped.description,
           repo.url,
           dokployBase ? `${dokployBase}/dashboard/projects` : undefined,
-          { appName: repo.appName, branch: repo.branch, environment: "production", applicationId: repo.applicationId }
+          { appName: repo.appName, branch: repo.branch, environment: "production", applicationId: repo.applicationId, startedAt: latest.startedAt, finishedAt: latest.finishedAt }
         );
         console.log(
           `[poll] rattrapage statut final : ${repo.owner}/${repo.repo} ${sha.slice(0, 7)} -> ${mapped.state}`
@@ -634,7 +657,7 @@ async function parsePayload(body = {}) {
     sha: undefined,
     url: firstDomain ? `https://${firstDomain}` : undefined,
     logUrl: cleanUrl(body.buildLink),
-    applicationId: repo.applicationId || null,
+    applicationId: repo.applicationId || appIdFromLink(body.buildLink),
   };
 }
 
@@ -687,6 +710,7 @@ app.post("/webhook", async (req, res) => {
   );
 
   try {
+    const times = mapped.state === "pending" ? {} : await dokployTimes(intent.applicationId);
     let sha = intent.sha;
     if (!SHA_RE.test(sha || "")) {
       sha = await getHeadSha(intent.owner, intent.repo, intent.branch);
@@ -700,7 +724,7 @@ app.post("/webhook", async (req, res) => {
       mapped.description,
       intent.url,
       intent.logUrl,
-      { appName: intent.appName, branch: intent.branch, environment: "production", applicationId: intent.applicationId }
+      { appName: intent.appName, branch: intent.branch, environment: "production", applicationId: intent.applicationId, ...times }
     );
     console.log("[webhook] statuts GitHub mis à jour avec succès");
     return res.json({ ok: true, state: mapped.state });

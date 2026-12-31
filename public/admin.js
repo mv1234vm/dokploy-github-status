@@ -102,7 +102,7 @@
           rate.title = s.sampleSize + " derniers déploiements";
           stats_.appendChild(rate);
         }
-        var elapsed = record.status === "pending" ? Date.now() - new Date(record.createdAt).getTime() : null;
+        var elapsed = record.status === "pending" ? Date.now() - new Date(record.startedAt || record.createdAt).getTime() : null;
         var slow = elapsed != null && s.avgDurationMs && elapsed > s.avgDurationMs * 1.5;
         var dur = document.createElement("span");
         dur.className = "avg-duration" + (slow ? " slow" : "");
@@ -260,7 +260,7 @@
 
   $("#export-csv").addEventListener("click", function () {
     if (!loadedDeployments.length) return;
-    var cols = ["id", "owner", "repo", "branch", "appName", "environment", "status", "description", "createdAt", "updatedAt", "finishedAt"];
+    var cols = ["id", "owner", "repo", "branch", "appName", "environment", "status", "description", "createdAt", "startedAt", "updatedAt", "finishedAt"];
     var lines = [cols.join(",")];
     loadedDeployments.forEach(function (r) {
       lines.push(cols.map(function (c) {

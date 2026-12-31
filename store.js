@@ -37,10 +37,11 @@ function create(id, fields) {
     status: fields.status,
     description: fields.description,
     createdAt: now,
+    startedAt: fields.startedAt || null,
     updatedAt: now,
-    finishedAt: FINAL_STATUSES.has(fields.status) ? now : null,
-    history: [{ status: fields.status, description: fields.description, at: now }],
+    finishedAt: FINAL_STATUSES.has(fields.status) ? fields.finishedAt || now : null,
   };
+  record.history = [{ status: fields.status, description: fields.description, at: record.finishedAt || now }];
   records.set(id, record);
   insertionOrder.push(id);
   if (insertionOrder.length > MAX_RECORDS) {
@@ -51,15 +52,16 @@ function create(id, fields) {
   return record;
 }
 
-function update(id, status, description) {
+function update(id, status, description, times = {}) {
   const record = records.get(id);
   if (!record) return null;
   const now = new Date().toISOString();
   record.status = status;
   record.description = description;
   record.updatedAt = now;
-  if (FINAL_STATUSES.has(status)) record.finishedAt = now;
-  record.history.push({ status, description, at: now });
+  if (times.startedAt) record.startedAt = times.startedAt;
+  if (FINAL_STATUSES.has(status)) record.finishedAt = times.finishedAt || now;
+  record.history.push({ status, description, at: record.finishedAt || now });
   persist();
   return record;
 }
@@ -123,9 +125,11 @@ function statsByRepo() {
     const successCount = sample.filter((r) => r.status === "success").length;
     const successRate = sample.length ? Math.round((successCount / sample.length) * 100) : null;
 
-    const durations = sample
-      .filter((r) => r.status === "success" && r.finishedAt)
-      .map((r) => new Date(r.finishedAt).getTime() - new Date(r.createdAt).getTime())
+    const finished = sample.filter((r) => r.status === "success" && r.finishedAt);
+    // Sans startedAt, la durée inclut les délais de détection : ne pas la mélanger aux durées réelles.
+    const measured = finished.filter((r) => r.startedAt);
+    const durations = (measured.length ? measured : finished)
+      .map((r) => new Date(r.finishedAt).getTime() - new Date(r.startedAt || r.createdAt).getTime())
       .filter((ms) => ms >= 0);
     const avgDurationMs = durations.length
       ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length)

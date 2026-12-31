@@ -71,10 +71,10 @@ function update(id, status, description, times = {}) {
   const now = new Date().toISOString();
   record.status = status;
   record.description = description;
-  record.updatedAt = now;
   if (times.buildId) record.buildId = times.buildId;
   if (times.startedAt) record.startedAt = times.startedAt;
   if (FINAL_STATUSES.has(status)) record.finishedAt = times.finishedAt || now;
+  record.updatedAt = record.finishedAt || now;
   record.history.push({ status, description, at: record.finishedAt || now });
   persist();
   return record;
@@ -98,6 +98,16 @@ function list(limit = 100, offset = 0, filters = {}) {
     );
   }
   return { total: all.length, items: all.slice(offset, offset + limit) };
+}
+
+// Avec un buildId, c'est le poller qui clôt ; sans lui, un pending déjà suivi d'un autre déploiement resterait bloqué.
+function abandonedPending() {
+  const all = insertionOrder.map((id) => records.get(id)).filter(Boolean);
+  return all.flatMap((record, i) => {
+    if (record.status !== "pending" || record.buildId) return [];
+    const next = all.slice(i + 1).find((r) => r.owner === record.owner && r.repo === record.repo);
+    return next ? [{ record, replacedAt: next.createdAt }] : [];
+  });
 }
 
 function latestByRepo() {
@@ -165,4 +175,4 @@ function previousSha(record) {
   return null;
 }
 
-module.exports = { create, update, markSent, findByBuild, get, list, latestByRepo, statsByRepo, previousSha, flush: persist.flush };
+module.exports = { create, update, markSent, findByBuild, get, list, abandonedPending, latestByRepo, statsByRepo, previousSha, flush: persist.flush };

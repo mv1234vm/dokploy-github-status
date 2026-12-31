@@ -110,3 +110,16 @@ test("findByBuild() finds the record of a Dokploy build", () => {
   assert.equal(store.findByBuild("b2"), null);
   assert.equal(store.findByBuild(undefined), null);
 });
+
+test("abandonedPending() finds only replaced pendings that no Dokploy build will close", () => {
+  const base = { owner: "t", repo: "stuck-test", sha: "s1", status: "pending", description: "..." };
+  store.create("8001", base);
+  store.create("8002", { ...base, buildId: "b8" });
+  const last = store.create("8003", base);
+  const stuck = store.abandonedPending().filter((x) => x.record.repo === "stuck-test");
+  assert.deepEqual(stuck.map((x) => x.record.id), ["8001"]);
+
+  store.update("8003", "success", "ok");
+  store.update("8001", "success", "remplacé", { finishedAt: last.createdAt });
+  assert.equal(store.latestByRepo().find((r) => r.repo === "stuck-test").id, "8003");
+});

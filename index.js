@@ -299,6 +299,15 @@ function fireOutgoingWebhook(payload) {
     .finally(to.done);
 }
 
+const REPLACED_LABEL = "Remplacé par un déploiement plus récent";
+for (const { record, replacedAt } of store.abandonedPending()) {
+  store.update(record.id, "success", REPLACED_LABEL, { finishedAt: replacedAt });
+  githubPost(
+    `${GITHUB_API}/repos/${record.owner}/${record.repo}/deployments/${record.id}/statuses`,
+    { state: "inactive", description: REPLACED_LABEL }
+  ).catch((err) => console.warn(`[github] impossible de clore le pending abandonné ${record.id} : ${err.message}`));
+}
+
 const pendingByRepo = new Map();
 for (const r of store.latestByRepo()) {
   if (r.status === "pending") pendingByRepo.set(`${r.owner}/${r.repo}`, { sha: r.sha, deploymentId: r.id });
@@ -308,7 +317,7 @@ async function closeStalePending(owner, repo, keepSha) {
   const key = `${owner}/${repo}`;
   const stale = pendingByRepo.get(key);
   if (!stale || stale.sha === keepSha) return;
-  const label = "Remplacé par un déploiement plus récent";
+  const label = REPLACED_LABEL;
   try {
     await githubPost(`${GITHUB_API}/repos/${owner}/${repo}/statuses/${stale.sha}`, {
       state: "success",
